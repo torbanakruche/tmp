@@ -1,0 +1,48 @@
+SELECT
+  # основні ідентифікатори і час
+  user_pseudo_id,
+  event_name,
+  (SELECT value.int_value FROM UNNEST(event_params) WHERE key = 'ga_session_id') AS session_id,
+  TIMESTAMP_MICROS(event_timestamp) AS event_time,
+
+  # revenue і кількість товару
+  user_ltv.revenue AS revenue,
+  ecommerce.total_item_quantity AS quantity,
+
+  # посадкова сторінка
+  FIRST_VALUE((SELECT value.string_value FROM UNNEST(event_params) WHERE key = 'page_location')) 
+  OVER (PARTITION BY user_pseudo_id, (SELECT value.int_value FROM UNNEST(event_params) WHERE key = 'ga_session_id') 
+  ORDER BY event_timestamp ASC) AS landing_page,
+
+  # звідки користувач потрапив на сайт
+  traffic_source.source AS source,
+  traffic_source.medium AS medium,
+  traffic_source.name AS campaign,
+
+  # Категорія/Мова/Операційна система пристрою користувача
+  device.category AS device_category,
+  device.language AS device_language,
+  device.operating_system AS os,
+
+  # геодані
+  geo.continent AS continent,
+  geo.sub_continent AS sub_continent,
+  geo.country AS country,
+  geo.region AS region,
+  geo.city AS city,
+
+  # прапорці для воронки
+  IF(event_name = 'session_start', 1, 0) AS step_1_session_start,
+  IF(event_name = 'view_item', 1, 0) AS step_2_view_item,
+  IF(event_name = 'add_to_cart', 1, 0) AS step_3_add_to_cart,
+  IF(event_name = 'begin_checkout', 1, 0) AS step_4_begin_checkout,
+  IF(event_name = 'add_shipping_info', 1, 0) AS step_5_add_shipping_info,
+  IF(event_name = 'add_payment_info', 1, 0) AS step_6_add_payment_info,
+  IF(event_name = 'purchase', 1, 0) AS step_7_purchase
+
+FROM
+  `bigquery-public-data.ga4_obfuscated_sample_ecommerce.events_20210131`
+
+
+
+
